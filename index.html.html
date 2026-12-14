@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Планер и Журнал — Биология</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #f0f4f8;
+    --card: #ffffff;
+    --text: #1e293b;
+    --sub: #64748b;
+    --border: #e2e8f0;
+    --accent: #16a34a;
+    --accent-hover: #15803d;
+    --sor-bg: #fef9c3;
+    --sor-border: #eab308;
+    --sor-text: #854d0e;
+    --danger: #ef4444;
+    --warn: #f59e0b;
+  }
+  body.dark {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --text: #f8fafc;
+    --sub: #94a3b8;
+    --border: #334155;
+    --accent: #22c55e;
+    --accent-hover: #16a34a;
+    --sor-bg: #422006;
+    --sor-border: #ca8a04;
+    --sor-text: #fef08a;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 12px; transition: 0.2s; }
+  .container { max-width: 850px; margin: 0 auto; }
+  .header { display: flex; justify-content: space-between; align-items: center; background: var(--card); padding: 14px 18px; border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+  .header h1 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 8px; }
+  .controls { display: flex; gap: 8px; align-items: center; }
+  button { cursor: pointer; border: none; border-radius: 10px; padding: 8px 14px; font-weight: 600; font-size: 14px; transition: 0.15s; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-sec { background: var(--border); color: var(--text); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tab { flex: 1; padding: 12px; text-align: center; background: var(--card); border-radius: 12px; font-weight: 700; cursor: pointer; border: 2px solid transparent; }
+  .tab.active { border-color: var(--accent); color: var(--accent); }
+  .card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+  .day-title { font-size: 17px; font-weight: 700; margin: 0 0 12px 0; color: var(--accent); display: flex; justify-content: space-between; }
+  .lesson-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px; gap: 10px; flex-wrap: wrap; }
+  .lesson-row.is-sor { background: var(--sor-bg); border-color: var(--sor-border); }
+  .lesson-info { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 200px; }
+  .lesson-num { font-weight: 800; color: var(--sub); width: 20px; }
+  .class-badge { background: var(--accent); color: #fff; padding: 4px 10px; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .class-badge:hover { opacity: 0.9; }
+  .lesson-empty { color: var(--sub); font-style: italic; font-size: 14px; }
+  .dz-text { font-size: 14px; margin-top: 4px; color: var(--text); }
+  .sor-badge { display: inline-block; background: var(--sor-border); color: #000; font-weight: 800; font-size: 11px; padding: 2px 6px; border-radius: 6px; margin-right: 6px; }
+  input, select { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px; width: 100%; }
+  .auth-box { max-width: 400px; margin: 40px auto; }
+  .student-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); gap: 8px; flex-wrap: wrap; }
+  .student-name { font-weight: 600; font-size: 15px; flex: 1; min-width: 170px; }
+  .grade-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+  .g-btn { padding: 6px 9px; border-radius: 8px; font-size: 13px; font-weight: 700; background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+  .g-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .g-btn.n-btn.active { background: var(--danger); color: #fff; border-color: var(--danger); }
+  .g-btn.dz-miss.active { background: var(--warn); color: #000; border-color: var(--warn); }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; padding: 16px; z-index: 100; }
+  .modal-content { background: var(--card); padding: 20px; border-radius: 16px; width: 100%; max-width: 420px; }
+  .modal-content h3 { margin-top: 0; }
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: var(--sub); }
+  .status-bar { font-size: 12px; color: var(--sub); text-align: right; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<div id="auth-view" class="container auth-box" style="display:none;">
+  <div class="card">
+    <h2 style="margin-top:0; text-align:center;">🧬 Журнал Биологии</h2>
+    <p style="text-align:center; color:var(--sub); font-size:14px;">Вход для синхронизации между ПК и телефоном</p>
+    <div class="form-group">
+      <label>Email</label>
+      <input type="email" id="email" value="Eva.gracheva.67@mail.ru">
+    </div>
+    <div class="form-group">
+      <label>Пароль</label>
+      <input type="password" id="password" value="Moscow1807">
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn-primary" style="flex:1;" onclick="login()">Войти</button>
+      <button class="btn-sec" style="flex:1;" onclick="signup()">Регистрация</button>
+    </div>
+    <p id="auth-msg" style="color:var(--danger); font-size:13px; text-align:center; margin-bottom:0;"></p>
+  </div>
+</div>
+
+<div id="app-view" class="container" style="display:none;">
+  <div class="header">
+    <h1>🧬 Биология · Планер и Журнал</h1>
+    <div class="controls">
+      <button class="btn-sec" onclick="toggleTheme()">🌓 Тема</button>
+      <button class="btn-sec" onclick="logout()">Выйти</button>
+    </div>
+  </div>
+
+  <div class="status-bar" id="sync-status">Синхронизировано с облаком ✓</div>
+
+  <div class="tabs">
+    <div class="tab active" id="tab-sched" onclick="switchTab('sched')">📅 Расписание и ДЗ / СОР</div>
+    <div class="tab" id="tab-journ" onclick="switchTab('journ')">📋 Журнал оценок</div>
+  </div>
+
+  <div id="view-sched"></div>
+
+  <div id="view-journ" style="display:none;">
+    <div class="card">
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+        <div style="flex:1; min-width:120px;">
+          <label style="font-size:12px; color:var(--sub); font-weight:700;">Класс</label>
+          <select id="j-class" onchange="renderJournal()"></select>
+        </div>
+        <div style="flex:1; min-width:140px;">
+          <label style="font-size:12px; color:var(--sub); font-weight:700;">Дата урока</label>
+          <input type="date" id="j-date" onchange="renderJournal()">
+        </div>
+        <div style="flex:1; min-width:130px;">
+          <label style="font-size:12px; color:var(--sub); font-weight:700;">Тип работы</label>
+          <select id="j-type" onchange="renderJournal()">
+            <option value="FO">Обычный урок (ФО)</option>
+            <option value="SOR">СОР (баллы)</option>
+            <option value="SOCH">СОЧ (баллы)</option>
+          </select>
+        </div>
+      </div>
+      <div id="j-max-box" style="display:none; margin-bottom:12px; background:var(--sor-bg); padding:10px; border-radius:10px;">
+        <label style="font-size:13px; font-weight:700; color:var(--sor-text);">Максимум баллов за СОР/СОЧ:</label>
+        <input type="number" id="j-max" value="25" style="width:90px; margin-left:8px;" onchange="renderJournal()">
+      </div>
+      <div id="journal-list"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="dz-modal">
+  <div class="modal-content">
+    <h3 id="modal-title">Запись к уроку</h3>
+    <div class="form-group">
+      <label>Тип записи</label>
+      <select id="m-type">
+        <option value="DZ">Домашнее задание / Тема</option>
+        <option value="SOR">СОР (Суммативное оценивание за раздел)</option>
+        <option value="SOCH">СОЧ (Суммативное оценивание за четверть)</option>
+        <option value="PR">Практическая / Лабораторная работа</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Текст задания или тема СОР</label>
+      <input type="text" id="m-text" placeholder="Например: §18, СОР №1 по разделу...">
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end;">
+      <button class="btn-sec" onclick="closeModal()">Отмена</button>
+      <button class="btn-danger" onclick="clearLessonNote()">Очистить</button>
+      <button class="btn-primary" onclick="saveLessonNote()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://hgyzzbezanngnnyorrno.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_ZKKZN8200JuUnkEekftrxQ_rcogQKqE';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const CLASSES = {
+  "7А": [
+    "Адамов Демид", "Алышерова Алина", "Аренов Али", "Галкаш Ахмет", "Белявская Арина",
+    "Графкин Савел", "Есен Нурсалам", "Жумабаев Аман", "Золотоев Глеб", "Иркебаев Тамерлан",
+    "Кислер Роберт", "Коробов Тимофей", "Кушваев Илья", "Кранышкоуп Данил", "Махлицо Иса",
+    "Нигметулла Тимур", "Оразбекова Дания", "Перепеляк Илар", "Сем Кристина", "Синяковский Ярослав",
+    "Слухайчук Вячеслав", "Шмидт Игорь", "Югай Алексей"
+  ],
+  "7Б": [
+    "Айтбекова Амина", "Амантай Амина", "Амелина Николь", "Аукенова Дария", "Василевич Настя",
+    "Дюсенбаль Юсуф", "Ермагамбетова Мария", "Ефименко Глеб", "Заозерова Арина", "Кайрбекова Ясмин",
+    "Кобяков Артур", "Курнаев Ярослав", "Лелеко Надежда", "Матвеев Артур", "Мерзляков Илья",
+    "Москаленко София", "Мустафина Айлин", "Оразхан Рауан", "Назирова Виолетта", "Овчарова Маша",
+    "Оразалы Арсанал", "Пак Екатерина", "Покраев Иван", "Раишо Даяна", "Сериков Алмаз",
+    "Старцев Ростислав", "Сулейманов Артем", "Султангазы Салтанат", "Фермабай Жандос", "Хасенов Азиз",
+    "Эльбаум Стэн", "Козлов Матвей", "Калмыкова Николь"
+  ],
+  "8А": [
+    "Аденова Аруна", "Акимов Самат", "Асланов Рамиз", "Ахтемирова Алина", "Ивачев Родион",
+    "Кайкаринова Айя", "Меретулина Ева", "Локк Тимофей", "Мамедова Леона", "Медетбеков Адиль",
+    "Нефедов Артем", "Омарова Ясмин", "Приймак Арина", "Рашидов Акбар", "Рояк Николь",
+    "Телегина Анна", "Фаденрот Дима", "Цапков Артем", "Цыганков Марк", "Цыганков Ян",
+    "Шмидт Мария", "Ярмак Всеволод", "Жуматаева Камила"
+  ],
+  "8Б": [
+    "Ахметов Альмир", "Бәкежан Айзере", "Белуха Никита", "Гагаенова Арина", "Закиров Данил",
+    "Лидман Саша", "Мусылманбек Бекарыс", "Пилипенко Александр", "Райымханова Амина", "Рехтин Артем",
+    "Терлецкая Мария", "Тихомиров Кирилл", "Тураров Дамир", "Хван Мэйлин", "Цугай Виктор",
+    "Южко Владимир", "Ермагамбетов Альтемир"
+  ],
+  "8В": [
+    "Абай Айсултан", "Абдиров Даулетали", "Адамов Захар", "Баяй Арина", "Глухарева Полина",
+    "Дубейко Дарья", "Ермагамбетов Аян", "Жексембеков Айсултан", "Иванюшкин Вадим", "Калмакпаров Егор",
+    "Касибарова Диана", "Каржаубекова Анель", "Касенова Кира", "Ким Артур", "Кононова Даяна",
+    "Куприенко Аделия", "Курмангали Мади", "Липуцын Саша", "Огай Елисей", "Рахимов Альмир",
+    "Сыздыков Алан", "Харитонов Кирилл"
+  ],
+  "9А": [
+    "Акопян Гарик", "Ахияров Ратмир", "Горковенко Алина", "Жаркенова Сафия", "Зубов Матвей",
+    "Исмаилова Милана", "Лузганова Арина", "Масхадов Абдулалим", "Молофеева Елизавета", "Мукаев Танир",
+    "Мурат Даниель", "Нуржанова Самира", "Пак Ярослав", "Рахимова Жамиля", "Савин Артём",
+    "Тайтуляев Алишер", "Тен Аделина", "Уманцев Федор", "Усатов Константин", "Шарипова Эмилия",
+    "Каныш Анель"
+  ],
+  "9Б": [
+    "Айтбекова Адель", "Алышерова Алина", "Ахметов Мансур", "Галымжан Мирас", "Есенгельды Арлан",
+    "Калиева Данель", "Кашкинбаев Темирлан", "Ким София", "Кокорин Павел", "Кумжанов Асанали",
+    "Ли Арина", "Мамедова Ясмин", "Мифтахов Артур", "Полозков Данил", "Рымбек Ибрагим",
+    "Ряснянский Марк", "Сахариева Аружан", "Сверчков Артём", "Созыкина Юлия", "Тунгышбеков Нурали",
+    "Тусупбекова Алия", "Швейкерт Семён"
+  ],
+  "10А": [
+    "Абилова Амина", "Айтмурзиев Тумар", "Голубятников Георгий", "Есенкул Керей", "Жексембеков Ерасыл",
+    "Кузнецов Макар", "Минасян Роман", "Оразбекова Мария", "Сагадиева Дария", "Шевченко Варвара",
+    "Югай Настя", "Ахияров Даниэль"
+  ],
+  "10Б": [
+    "Ахметерова Амина", "Джакишев Мирас", "Досбол Адия", "Ким Вячеслав", "Ким Марк",
+    "Кокорин Артем", "Кочеткова Полина", "Кульжанова Сымбат", "Мустафина Ася", "Нечитаев Марк",
+    "Нуртаева Акмарал", "Оразаева Асема", "Полянская Леокадия", "Саматова Амина", "Жембаева Дана",
+    "Ахияров Даниэль"
+  ]
+};
+
+const SCHEDULE = [
+  { day: "Понедельник", lessons: [
+    { num: 1, cls: "7А" }, { num: 2, cls: "" }, { num: 3, cls: "" },
+    { num: 4, cls: "8Б" }, { num: 5, cls: "7Б" }, { num: 6, cls: "" }, { num: 7, cls: "" }
+  ]},
+  { day: "Вторник", lessons: [
+    { num: 1, cls: "9А" }, { num: 2, cls: "10Б" }, { num: 3, cls: "" },
+    { num: 4, cls: "9Б" }, { num: 5, cls: "" }, { num: 6, cls: "10А" }, { num: 7, cls: "" }
+  ]},
+  { day: "Среда", lessons: [
+    { num: 1, cls: "" }, { num: 2, cls: "" }, { num: 3, cls: "9А" },
+    { num: 4, cls: "" }, { num: 5, cls: "11А" }, { num: 6, cls: "8В" }, { num: 7, cls: "" }, { num: 8, cls: "" }
+  ]},
+  { day: "Четверг", lessons: [
+    { num: 1, cls: "8В" }, { num: 2, cls: "8А" }, { num: 3, cls: "" },
+    { num: 4, cls: "7Б" }, { num: 5, cls: "7А" }, { num: 6, cls: "10Б" },
+    { num: 7, cls: "8Б" }, { num: 8, cls: "Доп. Акжан" }
+  ]},
+  { day: "Пятница", lessons: [
+    { num: 1, cls: "" }, { num: 2, cls: "11А" }, { num: 3, cls: "" },
+    { num: 4, cls: "8А" }, { num: 5, cls: "10А" }, { num: 6, cls: "" },
+    { num: 7, cls: "9Б" }, { num: 8, cls: "" }, { num: 9, cls: "Доп. Акжан" }
+  ]}
+];
+
+let currentUser = null;
+let cloudData = { notes: {}, grades: {} };
+let recordId = null;
+let editingKey = null;
+
+async function init() {
+  if (localStorage.getItem('bio_theme') === 'dark') document.body.classList.add('dark');
+  document.getElementById('j-date').valueAsDate = new Date();
+  const sel = document.getElementById('j-class');
+  Object.keys(CLASSES).forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c; opt.textContent = c + ' класс';
+    sel.appendChild(opt);
+  });
+
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    currentUser = session.user;
+    showApp();
+  } else {
+    document.getElementById('auth-view').style.display = 'block';
+  }
+}
+
+async function login() {
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) {
+    document.getElementById('auth-msg').textContent = 'Ошибка: ' + error.message;
+  } else {
+    currentUser = data.user;
+    showApp();
+  }
+}
+
+async function signup() {
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const { data, error } = await sb.auth.signUp({ email, password });
+  if (error) {
+    document.getElementById('auth-msg').textContent = 'Ошибка: ' + error.message;
+  } else {
+    currentUser = data.user;
+    showApp();
+  }
+}
+
+async function logout() {
+  await sb.auth.signOut();
+  location.reload();
+}
+
+async function showApp() {
+  document.getElementById('auth-view').style.display = 'none';
+  document.getElementById('app-view').style.display = 'block';
+  await loadCloud();
+  renderSchedule();
+  renderJournal();
+}
+
+async function loadCloud() {
+  setStatus('Загрузка из облака...');
+  const { data, error } = await sb.from('dz_tasks').select('*').eq('subj', 'BIO_JOURNAL_STATE').limit(1);
+  if (!error && data && data.length > 0) {
+    recordId = data[0].id;
+    try { cloudData = JSON.parse(data[0].text); } catch(e) { cloudData = { notes: {}, grades: {} }; }
+  }
+  if (!cloudData.notes) cloudData.notes = {};
+  if (!cloudData.grades) cloudData.grades = {};
+  setStatus('Синхронизировано ✓');
+}
+
+async function saveCloud() {
+  setStatus('Сохранение...');
+  const payload = JSON.stringify(cloudData);
+  if (recordId) {
+    await sb.from('dz_tasks').update({ text: payload }).eq('id', recordId);
+  } else {
+    const { data } = await sb.from('dz_tasks').insert([{
+      user_id: currentUser.id,
+      subj: 'BIO_JOURNAL_STATE',
+      text: payload,
+      done: false
+    }]).select();
+    if (data && data[0]) recordId = data[0].id;
+  }
+  setStatus('Сохранено в облако ✓');
+}
+
+function setStatus(txt) {
+  document.getElementById('sync-status').textContent = txt;
+}
+
+function toggleTheme() {
+  document.body.classList.toggle('dark');
+  localStorage.setItem('bio_theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+}
+
+function switchTab(t) {
+  document.getElementById('tab-sched').classList.toggle('active', t === 'sched');
+  document.getElementById('tab-journ').classList.toggle('active', t === 'journ');
+  document.getElementById('view-sched').style.display = t === 'sched' ? 'block' : 'none';
+  document.getElementById('view-journ').style.display = t === 'journ' ? 'block' : 'none';
+}
+
+function renderSchedule() {
+  const box = document.getElementById('view-sched');
+  box.innerHTML = '';
+  SCHEDULE.forEach((d, dIdx) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `<div class="day-title"><span>${d.day}</span></div>`;
+    d.lessons.forEach(l => {
+      const key = `${dIdx}_${l.num}`;
+      const note = cloudData.notes[key];
+      const isSor = note && (note.type === 'SOR' || note.type === 'SOCH');
+      const row = document.createElement('div');
+      row.className = 'lesson-row' + (isSor ? ' is-sor' : '');
+
+      let badgeHtml = '';
+      if (l.cls) {
+        const hasStudents = CLASSES[l.cls] !== undefined;
+        badgeHtml = `<span class="class-badge" onclick="${hasStudents ? `openClassJournal('${l.cls}')` : ''}">${l.cls} ${hasStudents ? '📋' : ''}</span>`;
+      } else {
+        badgeHtml = `<span class="lesson-empty">— окно —</span>`;
+      }
+
+      let noteHtml = '';
+      if (note && note.text) {
+        const tag = note.type === 'SOR' ? '<span class="sor-badge">СОР</span>' :
+                    note.type === 'SOCH' ? '<span class="sor-badge">СОЧ</span>' :
+                    note.type === 'PR' ? '<span class="sor-badge">ПРАКТ.</span>' : '';
+        noteHtml = `<div class="dz-text">${tag}${note.text}</div>`;
+      }
+
+      row.innerHTML = `
+        <div class="lesson-info">
+          <span class="lesson-num">${l.num}.</span>
+          <div>
+            ${badgeHtml}
+            ${noteHtml}
+          </div>
+        </div>
+        ${l.cls ? `<button class="btn-sec" style="padding:6px 10px; font-size:12px;" onclick="openModal('${key}', '${d.day}, ${l.num} урок (${l.cls})')">+ ДЗ / СОР</button>` : ''}
+      `;
+      card.appendChild(row);
+    });
+    box.appendChild(card);
+  });
+}
+
+function openClassJournal(cls) {
+  document.getElementById('j-class').value = cls;
+  switchTab('journ');
+  renderJournal();
+}
+
+function openModal(key, title) {
+  editingKey = key;
+  document.getElementById('modal-title').textContent = title;
+  const note = cloudData.notes[key] || { type: 'DZ', text: '' };
+  document.getElementById('m-type').value = note.type;
+  document.getElementById('m-text').value = note.text;
+  document.getElementById('dz-modal').style.display = 'flex';
+}
+
+function closeModal() {
+  document.getElementById('dz-modal').style.display = 'none';
+}
+
+async function saveLessonNote() {
+  const type = document.getElementById('m-type').value;
+  const text = document.getElementById('m-text').value.trim();
+  if (text) {
+    cloudData.notes[editingKey] = { type, text };
+  } else {
+    delete cloudData.notes[editingKey];
+  }
+  closeModal();
+  renderSchedule();
+  await saveCloud();
+}
+
+async function clearLessonNote() {
+  delete cloudData.notes[editingKey];
+  closeModal();
+  renderSchedule();
+  await saveCloud();
+}
+
+function renderJournal() {
+  const cls = document.getElementById('j-class').value;
+  const date = document.getElementById('j-date').value;
+  const type = document.getElementById('j-type').value;
+  const maxScore = document.getElementById('j-max').value || 25;
+
+  document.getElementById('j-max-box').style.display = (type === 'SOR' || type === 'SOCH') ? 'block' : 'none';
+
+  const list = document.getElementById('journal-list');
+  list.innerHTML = '';
+  const students = CLASSES[cls] || [];
+
+  students.forEach((st, idx) => {
+    const gKey = `${cls}_${date}_${type}_${idx}`;
+    const val = cloudData.grades[gKey] || '';
+    const row = document.createElement('div');
+    row.className = 'student-row';
+
+    let controlsHtml = '';
+    if (type === 'FO') {
+      const marks = ['10', '9', '8', '7', '6', '5', '4', '3', '2'];
+      controlsHtml = `<div class="grade-btns">
+        ${marks.map(m => `<button class="g-btn ${val === m ? 'active' : ''}" onclick="setGrade('${gKey}', '${m}')">${m}</button>`).join('')}
+        <button class="g-btn n-btn ${val === 'Н' ? 'active' : ''}" onclick="setGrade('${gKey}', 'Н')">Н</button>
+        <button class="g-btn dz-miss ${val === 'Не сдал' ? 'active' : ''}" onclick="setGrade('${gKey}', 'Не сдал')">Не сдал</button>
+      </div>`;
+    } else {
+      controlsHtml = `<div style="display:flex; align-items:center; gap:6px;">
+        <input type="number" min="0" max="${maxScore}" placeholder="Балл" value="${val !== 'Н' ? val : ''}" style="width:75px; padding:6px 8px;" onchange="setGrade('${gKey}', this.value)">
+        <span style="font-size:13px; color:var(--sub);">/ ${maxScore}</span>
+        <button class="g-btn n-btn ${val === 'Н' ? 'active' : ''}" onclick="setGrade('${gKey}', 'Н')">Н</button>
+      </div>`;
+    }
+
+    row.innerHTML = `
+      <div class="student-name">${idx + 1}. ${st}</div>
+      ${controlsHtml}
+    `;
+    list.appendChild(row);
+  });
+}
+
+async function setGrade(gKey, val) {
+  if (cloudData.grades[gKey] === val || val === '') {
+    delete cloudData.grades[gKey];
+  } else {
+    cloudData.grades[gKey] = val;
+  }
+  renderJournal();
+  await saveCloud();
+}
+
+init();
+</script>
+</body>
+</html>
